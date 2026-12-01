@@ -18,7 +18,7 @@ function installer(t, npmExit = 0, codexExit = 0, extraArgs = [], existing = fal
     claude: `if [ "$2" = get ]; then exit ${existing ? 0 : 1}; fi\nprintf 'claude %s\\n' "$*" >> "$TEST_COMMAND_LOG"`,
     gemini: 'exit 0',
   })) fs.writeFileSync(path.join(dir, command), '#!/bin/bash\n' + body + '\n', { mode: 0o755 });
-  const desktop = path.join(dir, 'Claude', 'claude_desktop_config.json');
+  const desktop = path.join(dir, 'claude-desktop-support', 'claude_desktop_config.json');
   const gemini = path.join(dir, 'dot-gemini', 'settings.json');
   fs.mkdirSync(path.dirname(desktop));
   if (existing) fs.writeFileSync(desktop, JSON.stringify({ mcpServers: { godot: { command: 'old', args: [] } } }));
@@ -119,4 +119,30 @@ test('several integrations can be picked at once, and unknown ones are refused',
   assert.match(preview.stdout, /would configure unreal-engine in Gemini CLI/);
   const bad = spawnSync('/bin/bash', [path.join(root, 'install-mcps.sh'), '--selection=godot', '--apps=notepad', '--dry-run'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
+});
+
+test('--detect-apps lists the AI apps found, for the launcher to pre-tick', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'creative detect '));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'gemini'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+  const result = spawnSync('/bin/bash', [path.join(root, 'install-mcps.sh'), '--detect-apps'], {
+    encoding: 'utf8', env: { ...process.env, PATH: `${dir}:/usr/bin:/bin`, HOME: dir, CLAUDE_DESKTOP_CONFIG: path.join(dir, 'missing', 'config.json') },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  // Codex may still be found in its app bundle, which the installer also searches.
+  const found = result.stdout.trim().split(',');
+  assert.ok(found.includes('gemini'));
+  assert.ok(!found.includes('claude-desktop'));
+});
+
+test('Mac checkbox window ticks found AI apps and the default creative apps', { skip: process.platform !== 'darwin' }, t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'creative picker '));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const png = path.join(dir, 'picker.png');
+  const result = spawnSync('osascript', ['-l', 'JavaScript', path.join(root, 'scripts', 'picker-mac.js'), 'claude-code,gemini'], {
+    encoding: 'utf8', env: { ...process.env, CREATIVE_PICKER_SNAPSHOT: png },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'install after-effects,premiere-pro claude-code,gemini');
+  assert.ok(fs.statSync(png).size > 1000);
 });

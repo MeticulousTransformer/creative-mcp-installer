@@ -6,6 +6,7 @@ apps=auto
 dry_run=0
 no_config=0
 replace_config=0
+detect_apps=0
 install_root="$HOME/.creative-mcps"
 npm_root="$install_root/npm"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,8 +26,9 @@ for argument in "$@"; do
     --dry-run) dry_run=1 ;;
     --no-config) no_config=1 ;;
     --replace-config) replace_config=1 ;;
+    --detect-apps) detect_apps=1 ;;
     --help)
-      printf 'Usage: bash install-mcps.sh [--selection=all|godot,blender,after-effects,premiere-pro,unreal-engine] [--apps=auto|codex,claude-code,claude-desktop,gemini] [--dry-run] [--no-config] [--replace-config]\n'
+      printf 'Usage: bash install-mcps.sh [--selection=all|godot,blender,after-effects,premiere-pro,unreal-engine] [--apps=auto|codex,claude-code,claude-desktop,gemini] [--dry-run] [--no-config] [--replace-config] [--detect-apps]\n'
       exit 0 ;;
     *) echo "Unknown option: $argument" >&2; exit 2 ;;
   esac
@@ -61,6 +63,15 @@ app_found() {
     gemini) has gemini ;;
   esac
 }
+# --detect-apps: print the AI apps found here as "a,b" (the launcher pre-ticks these).
+if [ "$detect_apps" -eq 1 ]; then
+  found=()
+  for candidate in codex claude-code claude-desktop gemini; do
+    if app_found "$candidate"; then found+=("$candidate"); fi
+  done
+  (IFS=,; printf '%s\n' "${found[*]-}")
+  exit 0
+fi
 # Did the user pick this app? "auto" means every app that is found.
 app_wanted() {
   if [ "$apps" = auto ]; then app_found "$1"; return; fi
