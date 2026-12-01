@@ -1,6 +1,6 @@
 # Creative MCP Installer
 
-Install local creative-app MCP integrations for Codex. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
+Install local creative-app MCP integrations for Codex, Claude Code and Claude desktop. Each server is registered in whichever of these apps is found on your computer. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
 
 ## Quick start
 
@@ -11,7 +11,7 @@ Install local creative-app MCP integrations for Codex. Packages live in your use
    - **Windows:** double-click **Install on Windows.bat**.
    - **Linux:** run `bash "Install on Linux.sh"` in this folder.
 4. Choose an integration, or press Enter for all compatible integrations.
-5. Restart Codex and follow the app-side steps printed by the installer.
+5. Restart Codex / Claude and follow the app-side steps printed by the installer.
 
 On macOS, if double-clicking fails, open Terminal in this folder and run:
 
@@ -23,7 +23,7 @@ The macOS launcher keeps the result visible until you press Enter and saves a lo
 
 ## Requirements
 
-- **Codex**, with the `codex` command available in Terminal. The Mac installer also checks the standard Codex app and Homebrew locations.
+- **Codex** (`codex` command) and/or **Claude Code** (`claude` command). Claude desktop is configured too when it is installed on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`). Claude Code entries use user scope, so they work in every folder. Claude desktop only gets local servers, so Unreal's URL entry is added to Codex and Claude Code only.
 - **Node.js 20.19+ and npm** for Godot, Premiere, and After Effects. Use a supported Node LTS installer from [nodejs.org](https://nodejs.org/en/download).
 - **Python 3.11+** and **Git** for Blender; Git is also needed for After Effects. On Windows the Python command must be `python`; on macOS/Linux it must be `python3`.
 - The relevant creative applications, installed separately, and an internet connection.

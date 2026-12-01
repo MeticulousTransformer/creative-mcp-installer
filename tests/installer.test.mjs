@@ -15,11 +15,16 @@ function installer(t, npmExit = 0, codexExit = 0, extraArgs = [], existing = fal
   for (const [command, body] of Object.entries({
     npm: `printf '%s\\n' "$*" >> "$TEST_COMMAND_LOG"\nexit ${npmExit}`,
     codex: `if [ "$2" = get ]; then exit ${existing ? 0 : 1}; fi\nprintf 'codex %s\\n' "$*" >> "$TEST_COMMAND_LOG"\nexit ${codexExit}`,
+    claude: `if [ "$2" = get ]; then exit ${existing ? 0 : 1}; fi\nprintf 'claude %s\\n' "$*" >> "$TEST_COMMAND_LOG"`,
   })) fs.writeFileSync(path.join(dir, command), '#!/bin/bash\n' + body + '\n', { mode: 0o755 });
+  const desktop = path.join(dir, 'Claude', 'claude_desktop_config.json');
+  fs.mkdirSync(path.dirname(desktop));
+  if (existing) fs.writeFileSync(desktop, JSON.stringify({ mcpServers: { godot: { command: 'old', args: [] } } }));
   const result = spawnSync('/bin/bash', [path.join(root, 'install-mcps.sh'), '--selection=godot', ...extraArgs], {
-    encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, TEST_COMMAND_LOG: log },
+    encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, TEST_COMMAND_LOG: log, CLAUDE_DESKTOP_CONFIG: desktop },
   });
-  return { ...result, log: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
+  const desktopConfig = fs.existsSync(desktop) ? JSON.parse(fs.readFileSync(desktop, 'utf8')) : null;
+  return { ...result, log: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', desktopConfig };
 }
 
 test('failed npm installation stops before Codex configuration and success message', t => {
@@ -71,4 +76,21 @@ test('dry run previews macOS After Effects without writing or invoking installer
     assert.match(result.stdout, /Dry run:.*After Effects/);
     assert.doesNotMatch(result.stderr, /Windows only/);
   }
+});
+
+test('servers are also registered in Claude Code and Claude desktop', t => {
+  const result = installer(t);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.log, /claude mcp add --scope user godot -- \/.+/);
+  assert.match(result.desktopConfig.mcpServers.godot.command, /^\//);
+  assert.match(result.desktopConfig.mcpServers.godot.args[0], /godot-mcp\/build\/index\.js$/);
+});
+
+test('existing Claude entries are preserved until replace-config is supplied', t => {
+  const preserved = installer(t, 0, 0, [], true);
+  assert.doesNotMatch(preserved.log, /claude mcp (add|remove)/);
+  assert.equal(preserved.desktopConfig.mcpServers.godot.command, 'old');
+  const repaired = installer(t, 0, 0, ['--replace-config'], true);
+  assert.match(repaired.log, /claude mcp remove --scope user godot\nclaude mcp add --scope user godot/);
+  assert.notEqual(repaired.desktopConfig.mcpServers.godot.command, 'old');
 });

@@ -9,9 +9,11 @@ install_root="$HOME/.creative-mcps"
 npm_root="$install_root/npm"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 platform="$(uname -s)"
+# Claude desktop exists on macOS only here; tests point this at a temp file.
+claude_desktop_config="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"
 step='read installer options'
 # Finder-launched terminals may not have Homebrew or Codex on PATH yet.
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/Applications/Codex.app/Contents/Resources"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.claude/local:/Applications/Codex.app/Contents/Resources"
 trap 'status=$?; printf "\nInstallation stopped: could not %s (exit %s).\nFix the error above and rerun the same command.\n" "$step" "$status" >&2; exit "$status"' ERR
 
 for argument in "$@"; do
@@ -45,17 +47,63 @@ run() {
     "$@"
   fi
 }
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# Register one MCP server in every AI app found on this computer.
+# Arguments after the name use Codex style: "-- command args..." or "--url URL".
 configure() {
   local name="$1"; shift
   if [ "$no_config" -eq 1 ]; then
-    note "Skipping Codex configuration for $name."
-  elif [ "$dry_run" -eq 1 ]; then
+    note "Skipping app configuration for $name."
+    return 0
+  fi
+  if has codex; then configure_codex "$name" "$@"; fi
+  if has claude; then configure_claude_code "$name" "$@"; fi
+  if [ -d "$(dirname "$claude_desktop_config")" ]; then configure_claude_desktop "$name" "$@"; fi
+}
+configure_codex() {
+  local name="$1"; shift
+  if [ "$dry_run" -eq 1 ]; then
     note "Dry run: would configure $name in Codex."
   elif codex mcp get "$name" >/dev/null 2>&1 && [ "$replace_config" -eq 0 ]; then
-    note "$name is already configured; its entry was left unchanged."
+    note "$name is already configured in Codex; its entry was left unchanged."
     note "To repair an entry from an earlier failed install, rerun --selection=$name --replace-config."
   else
     run "configure $name in Codex" codex mcp add "$name" "$@"
+  fi
+}
+configure_claude_code() {
+  local name="$1"; shift
+  if [ "$dry_run" -eq 1 ]; then
+    note "Dry run: would configure $name in Claude Code."
+    return 0
+  fi
+  if claude mcp get "$name" >/dev/null 2>&1; then
+    if [ "$replace_config" -eq 0 ]; then
+      note "$name is already configured in Claude Code; its entry was left unchanged."
+      return 0
+    fi
+    run "remove the old $name entry from Claude Code" claude mcp remove --scope user "$name"
+  fi
+  if [ "$1" = --url ]; then
+    run "configure $name in Claude Code" claude mcp add --scope user --transport http "$name" "$2"
+  else
+    run "configure $name in Claude Code" claude mcp add --scope user "$name" "$@"
+  fi
+}
+configure_claude_desktop() {
+  local name="$1"; shift
+  if [ "$1" = --url ]; then
+    note "Skipping $name in Claude desktop: its config file only takes local command servers."
+    return 0
+  fi
+  shift # drop the "--"
+  if [ "$dry_run" -eq 1 ]; then
+    note "Dry run: would configure $name in Claude desktop."
+  elif ! has node; then
+    warning "Skipped $name in Claude desktop: Node.js is needed to edit its config file."
+  else
+    run "configure $name in Claude desktop" node "$script_dir/scripts/add-claude-desktop.mjs" "$claude_desktop_config" "$name" "$replace_config" "$@"
   fi
 }
 node_path() {
@@ -146,8 +194,9 @@ case "$selection" in
   all|godot|blender|after-effects|premiere-pro|unreal-engine) ;;
   *) echo "Unknown choice: $selection" >&2; exit 2 ;;
 esac
-if [ "$no_config" -eq 0 ]; then
-  require_command codex 'configure MCP servers in Codex'
+if [ "$no_config" -eq 0 ] && [ "$dry_run" -eq 0 ] && ! has codex && ! has claude; then
+  echo "Neither 'codex' nor 'claude' was found. Install one, or use --no-config. See README.md > Requirements." >&2
+  exit 1
 fi
 case "$selection" in
   all) install_godot; install_blender; install_after_effects; install_premiere; install_unreal ;;
@@ -160,5 +209,5 @@ esac
 if [ "$dry_run" -eq 1 ]; then
   printf '\nPreview complete. Nothing was installed.\n'
 else
-  printf '\nInstallation steps completed. Restart Codex, then follow the app-side steps above. Live app connections have not been tested by this installer.\n'
+  printf '\nInstallation steps completed. Restart Codex / Claude, then follow the app-side steps above. Live app connections have not been tested by this installer.\n'
 fi
