@@ -201,7 +201,7 @@ install_premiere() {
   require_command npm 'install Premiere Pro MCP'
   require_command node 'run Premiere Pro MCP'
   local entry="$npm_root/lib/node_modules/premiere-pro-mcp/dist/index.js"
-  run 'install Premiere Pro MCP in your user folder' npm install --prefix "$npm_root" -g 'premiere-pro-mcp@1.6.0'
+  run 'install Premiere Pro MCP in your user folder' npm install --prefix "$npm_root" -g 'premiere-pro-mcp@1.31.0'
   run 'install the Premiere bridge panel' "$(node_path)" "$entry" --install-cep
   run 'verify the Premiere bridge panel' "$(node_path)" "$entry" --diagnose-cep
   configure premiere-pro -- "$(node_path)" "$entry"
