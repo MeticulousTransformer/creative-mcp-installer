@@ -2,26 +2,33 @@
 set -Eeuo pipefail
 
 selection=""
+apps=auto
 dry_run=0
 no_config=0
 replace_config=0
+detect_apps=0
 install_root="$HOME/.creative-mcps"
 npm_root="$install_root/npm"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 platform="$(uname -s)"
+# Claude desktop exists on macOS only here; tests point this at a temp file.
+claude_desktop_config="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"
+gemini_config="${GEMINI_CONFIG:-$HOME/.gemini/settings.json}"
 step='read installer options'
 # Finder-launched terminals may not have Homebrew or Codex on PATH yet.
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/Applications/Codex.app/Contents/Resources"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.claude/local:/Applications/Codex.app/Contents/Resources"
 trap 'status=$?; printf "\nInstallation stopped: could not %s (exit %s).\nFix the error above and rerun the same command.\n" "$step" "$status" >&2; exit "$status"' ERR
 
 for argument in "$@"; do
   case "$argument" in
     --selection=*) selection="${argument#--selection=}" ;;
+    --apps=*) apps="${argument#--apps=}" ;;
     --dry-run) dry_run=1 ;;
     --no-config) no_config=1 ;;
     --replace-config) replace_config=1 ;;
+    --detect-apps) detect_apps=1 ;;
     --help)
-      printf 'Usage: bash install-mcps.sh [--selection=all|godot|blender|after-effects|premiere-pro|unreal-engine] [--dry-run] [--no-config] [--replace-config]\n'
+      printf 'Usage: bash install-mcps.sh [--selection=all|godot,blender,after-effects,premiere-pro,unreal-engine] [--apps=auto|codex,claude-code,claude-desktop,gemini] [--dry-run] [--no-config] [--replace-config] [--detect-apps]\n'
       exit 0 ;;
     *) echo "Unknown option: $argument" >&2; exit 2 ;;
   esac
@@ -45,17 +52,99 @@ run() {
     "$@"
   fi
 }
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# Is this AI app on this computer?
+app_found() {
+  case "$1" in
+    codex) has codex ;;
+    claude-code) has claude ;;
+    claude-desktop) [ -d "$(dirname "$claude_desktop_config")" ] ;;
+    gemini) has gemini ;;
+  esac
+}
+# --detect-apps: print the AI apps found here as "a,b" (the launcher pre-ticks these).
+if [ "$detect_apps" -eq 1 ]; then
+  found=()
+  for candidate in codex claude-code claude-desktop gemini; do
+    if app_found "$candidate"; then found+=("$candidate"); fi
+  done
+  (IFS=,; printf '%s\n' "${found[*]-}")
+  exit 0
+fi
+# Did the user pick this app? "auto" means every app that is found.
+app_wanted() {
+  if [ "$apps" = auto ]; then app_found "$1"; return; fi
+  case ",$apps," in *",$1,"*) ;; *) return 1 ;; esac
+  [ "$dry_run" -eq 1 ] || app_found "$1"
+}
+
+# Register one MCP server in every picked AI app.
+# Arguments after the name use Codex style: "-- command args..." or "--url URL".
 configure() {
   local name="$1"; shift
   if [ "$no_config" -eq 1 ]; then
-    note "Skipping Codex configuration for $name."
-  elif [ "$dry_run" -eq 1 ]; then
+    note "Skipping app configuration for $name."
+    return 0
+  fi
+  if app_wanted codex; then configure_codex "$name" "$@"; fi
+  if app_wanted claude-code; then configure_claude_code "$name" "$@"; fi
+  if app_wanted claude-desktop; then configure_claude_desktop "$name" "$@"; fi
+  if app_wanted gemini; then configure_gemini "$name" "$@"; fi
+}
+configure_codex() {
+  local name="$1"; shift
+  if [ "$dry_run" -eq 1 ]; then
     note "Dry run: would configure $name in Codex."
   elif codex mcp get "$name" >/dev/null 2>&1 && [ "$replace_config" -eq 0 ]; then
-    note "$name is already configured; its entry was left unchanged."
+    note "$name is already configured in Codex; its entry was left unchanged."
     note "To repair an entry from an earlier failed install, rerun --selection=$name --replace-config."
   else
     run "configure $name in Codex" codex mcp add "$name" "$@"
+  fi
+}
+configure_claude_code() {
+  local name="$1"; shift
+  if [ "$dry_run" -eq 1 ]; then
+    note "Dry run: would configure $name in Claude Code."
+    return 0
+  fi
+  if claude mcp get "$name" >/dev/null 2>&1; then
+    if [ "$replace_config" -eq 0 ]; then
+      note "$name is already configured in Claude Code; its entry was left unchanged."
+      return 0
+    fi
+    run "remove the old $name entry from Claude Code" claude mcp remove --scope user "$name"
+  fi
+  if [ "$1" = --url ]; then
+    run "configure $name in Claude Code" claude mcp add --scope user --transport http "$name" "$2"
+  else
+    run "configure $name in Claude Code" claude mcp add --scope user "$name" "$@"
+  fi
+}
+configure_claude_desktop() {
+  local name="$1"; shift
+  if [ "$1" = --url ]; then
+    note "Skipping $name in Claude desktop: its config file only takes local command servers."
+    return 0
+  fi
+  shift # drop the "--"
+  add_to_json_config 'Claude desktop' "$claude_desktop_config" "$name" "$@"
+}
+configure_gemini() {
+  local name="$1"; shift
+  if [ "$1" = -- ]; then shift; fi
+  add_to_json_config 'Gemini CLI' "$gemini_config" "$name" "$@"
+}
+# Claude desktop and Gemini CLI both keep servers in a JSON "mcpServers" section.
+add_to_json_config() {
+  local label="$1" file="$2" name="$3"; shift 3
+  if [ "$dry_run" -eq 1 ]; then
+    note "Dry run: would configure $name in $label."
+  elif ! has node; then
+    warning "Skipped $name in $label: Node.js is needed to edit its config file."
+  else
+    run "configure $name in $label" node "$script_dir/scripts/add-to-json-config.mjs" "$file" "$label" "$name" "$replace_config" "$@"
   fi
 }
 node_path() {
@@ -123,11 +212,11 @@ install_premiere() {
   require_command npm 'install Premiere Pro MCP'
   require_command node 'run Premiere Pro MCP'
   local entry="$npm_root/lib/node_modules/premiere-pro-mcp/dist/index.js"
-  run 'install Premiere Pro MCP in your user folder' npm install --prefix "$npm_root" -g 'premiere-pro-mcp@1.6.0'
+  run 'install Premiere Pro MCP in your user folder' npm install --prefix "$npm_root" -g 'premiere-pro-mcp@1.31.0'
   run 'install the Premiere bridge panel' "$(node_path)" "$entry" --install-cep
   run 'verify the Premiere bridge panel' "$(node_path)" "$entry" --diagnose-cep
   configure premiere-pro -- "$(node_path)" "$entry"
-  note 'Restart Premiere Pro > Window > Extensions > MCP Bridge > Start Bridge.'
+  note 'Restart Premiere Pro > Window > Extensions > MCP for Adobe Premiere Pro, and check the Connector says it is running.'
 }
 install_unreal() {
   title 'Unreal Engine MCP'
@@ -136,29 +225,42 @@ install_unreal() {
 }
 
 if [ -z "$selection" ]; then
-  if ! read -r -p 'Choose all, godot, blender, after-effects, premiere-pro, or unreal-engine (Enter for all): ' selection; then
+  if ! read -r -p 'Choose all, or any of godot,blender,after-effects,premiere-pro,unreal-engine (Enter for all): ' selection; then
     echo 'No selection received. Run with --selection=all or a specific integration.' >&2
     exit 2
   fi
 fi
 selection="${selection:-all}"
-case "$selection" in
-  all|godot|blender|after-effects|premiere-pro|unreal-engine) ;;
-  *) echo "Unknown choice: $selection" >&2; exit 2 ;;
-esac
-if [ "$no_config" -eq 0 ]; then
-  require_command codex 'configure MCP servers in Codex'
+[ "$selection" = all ] && selection='godot,blender,after-effects,premiere-pro,unreal-engine'
+for item in ${selection//,/ }; do
+  case "$item" in
+    godot|blender|after-effects|premiere-pro|unreal-engine) ;;
+    *) echo "Unknown choice: $item" >&2; exit 2 ;;
+  esac
+done
+for app in ${apps//,/ }; do
+  case "$app" in
+    auto) ;;
+    codex|claude-code|claude-desktop|gemini)
+      if [ "$dry_run" -eq 0 ] && ! app_found "$app"; then warning "$app was picked but is not installed here, so it will be skipped."; fi ;;
+    *) echo "Unknown app: $app" >&2; exit 2 ;;
+  esac
+done
+if [ "$no_config" -eq 0 ] && [ "$dry_run" -eq 0 ] && ! app_wanted codex && ! app_wanted claude-code && ! app_wanted claude-desktop && ! app_wanted gemini; then
+  echo "No AI app to configure was found (Codex, Claude Code, Claude desktop or Gemini CLI). Install one, or use --no-config." >&2
+  exit 1
 fi
-case "$selection" in
-  all) install_godot; install_blender; install_after_effects; install_premiere; install_unreal ;;
-  godot) install_godot ;;
-  blender) install_blender ;;
-  after-effects) install_after_effects ;;
-  premiere-pro) install_premiere ;;
-  unreal-engine) install_unreal ;;
-esac
+for item in ${selection//,/ }; do
+  case "$item" in
+    godot) install_godot ;;
+    blender) install_blender ;;
+    after-effects) install_after_effects ;;
+    premiere-pro) install_premiere ;;
+    unreal-engine) install_unreal ;;
+  esac
+done
 if [ "$dry_run" -eq 1 ]; then
   printf '\nPreview complete. Nothing was installed.\n'
 else
-  printf '\nInstallation steps completed. Restart Codex, then follow the app-side steps above. Live app connections have not been tested by this installer.\n'
+  printf '\nInstallation steps completed. Restart your AI apps, then follow the app-side steps above. Live app connections have not been tested by this installer.\n'
 fi

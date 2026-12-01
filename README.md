@@ -1,6 +1,6 @@
 # Creative MCP Installer
 
-Install local creative-app MCP integrations for Codex. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
+Install local creative-app MCP integrations for Codex, Claude Code, Claude desktop and Gemini CLI. Double-click the launcher and one window with checkboxes lets you tick which creative apps and which AI apps to set up. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
 
 ## Quick start
 
@@ -10,8 +10,8 @@ Install local creative-app MCP integrations for Codex. Packages live in your use
    - **macOS:** double-click **Install on macOS.command**.
    - **Windows:** double-click **Install on Windows.bat**.
    - **Linux:** run `bash "Install on Linux.sh"` in this folder.
-4. Choose an integration, or press Enter for all compatible integrations.
-5. Restart Codex and follow the app-side steps printed by the installer.
+4. In the window that opens, tick the creative apps (After Effects, Premiere, ...) on the left and the AI apps (Codex, Claude Code, Claude desktop, Gemini CLI) on the right. AI apps found on this computer are ticked already; missing ones say *(not found)*. Click **Install**, or **Preview** to see the steps without changing anything. On Linux the same choice is two tick lists when `zenity` is installed; otherwise type a choice or press Enter for all, and every AI app found is configured.
+5. Restart Codex / Claude and follow the app-side steps printed by the installer.
 
 On macOS, if double-clicking fails, open Terminal in this folder and run:
 
@@ -23,7 +23,13 @@ The macOS launcher keeps the result visible until you press Enter and saves a lo
 
 ## Requirements
 
-- **Codex**, with the `codex` command available in Terminal. The Mac installer also checks the standard Codex app and Homebrew locations.
+- At least one AI app:
+  - **Codex** (`codex` command)
+  - **Claude Code** (`claude` command). Entries use user scope, so they work in every folder.
+  - **Claude desktop** on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`) or Windows (`%APPDATA%\Claude\claude_desktop_config.json`). It only takes local servers, so Unreal's URL entry is skipped there.
+  - **Gemini CLI** (`gemini` command, `~/.gemini/settings.json`)
+
+  The launcher window picks them for you. From Terminal use `--apps=codex,claude-code,claude-desktop,gemini` (Windows: `-Apps codex,claude-code`). Without `--apps`, every app found is configured. Several integrations can be picked the same way: `--selection=after-effects,premiere-pro`.
 - **Node.js 20.19+ and npm** for Godot, Premiere, and After Effects. Use a supported Node LTS installer from [nodejs.org](https://nodejs.org/en/download).
 - **Python 3.11+** and **Git** for Blender; Git is also needed for After Effects. On Windows the Python command must be `python`; on macOS/Linux it must be `python3`.
 - The relevant creative applications, installed separately, and an internet connection.
@@ -47,7 +53,7 @@ On macOS, Git is provided by Apple's Command Line Tools (`xcode-select --install
 | Godot | Yes | Yes | Yes | Install/open Godot; set `GODOT_PATH` in Codex if detection fails. |
 | Blender | Yes | Yes | Yes | Preferences > Get Extensions: add `https://lab.blender.org/`, install/enable **MCP**, then start its local bridge. |
 | After Effects | Upstream bridge | Mac connection panel | No Adobe host | See the Mac instructions below; Windows uses **Window > ae-mcp-status.jsx > CONNECT BRIDGE**. |
-| Premiere Pro | Yes | Yes | No Adobe host | Restart Premiere > **Window > Extensions > MCP Bridge > Start Bridge**. Set the panel's temp directory if requested. |
+| Premiere Pro | Yes | Yes | No Adobe host | Restart Premiere > **Window > Extensions > MCP for Adobe Premiere Pro** and check the Connector says it is running. |
 | Unreal Engine | Connection only | Connection only | Connection only | Enable/start an MCP server in a compatible Unreal installation on `http://127.0.0.1:8000/mcp`. No engine or plugin is downloaded. |
 
 Installing an MCP package does not install its creative application or prove that the application is connected. Premiere's panel installation is checked automatically; the app must still be opened and its bridge started. The upstream CEP installer enables Adobe's unsigned-extension setting for this panel.
@@ -108,7 +114,9 @@ On Windows:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-MCPs.ps1 -Selection all -DryRun
 ```
 
-Use `--no-config` (Windows: `-NoConfig`) to install packages without modifying Codex.
+Use `--no-config` (Windows: `-NoConfig`) to install packages without modifying any AI app.
+
+To see which AI apps the installer finds, run `bash install-mcps.sh --detect-apps`.
 
 ## Verification and maintenance
 
