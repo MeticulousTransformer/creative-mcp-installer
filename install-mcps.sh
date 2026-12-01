@@ -216,7 +216,7 @@ install_premiere() {
   run 'install the Premiere bridge panel' "$(node_path)" "$entry" --install-cep
   run 'verify the Premiere bridge panel' "$(node_path)" "$entry" --diagnose-cep
   configure premiere-pro -- "$(node_path)" "$entry"
-  note 'Restart Premiere Pro > Window > Extensions > MCP Bridge > Start Bridge.'
+  note 'Restart Premiere Pro > Window > Extensions > MCP for Adobe Premiere Pro, and check the Connector says it is running.'
 }
 install_unreal() {
   title 'Unreal Engine MCP'

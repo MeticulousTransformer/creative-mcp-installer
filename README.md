@@ -53,7 +53,7 @@ On macOS, Git is provided by Apple's Command Line Tools (`xcode-select --install
 | Godot | Yes | Yes | Yes | Install/open Godot; set `GODOT_PATH` in Codex if detection fails. |
 | Blender | Yes | Yes | Yes | Preferences > Get Extensions: add `https://lab.blender.org/`, install/enable **MCP**, then start its local bridge. |
 | After Effects | Upstream bridge | Mac connection panel | No Adobe host | See the Mac instructions below; Windows uses **Window > ae-mcp-status.jsx > CONNECT BRIDGE**. |
-| Premiere Pro | Yes | Yes | No Adobe host | Restart Premiere > **Window > Extensions > MCP Bridge > Start Bridge**. Set the panel's temp directory if requested. |
+| Premiere Pro | Yes | Yes | No Adobe host | Restart Premiere > **Window > Extensions > MCP for Adobe Premiere Pro** and check the Connector says it is running. |
 | Unreal Engine | Connection only | Connection only | Connection only | Enable/start an MCP server in a compatible Unreal installation on `http://127.0.0.1:8000/mcp`. No engine or plugin is downloaded. |
 
 Installing an MCP package does not install its creative application or prove that the application is connected. Premiere's panel installation is checked automatically; the app must still be opened and its bridge started. The upstream CEP installer enables Adobe's unsigned-extension setting for this panel.
