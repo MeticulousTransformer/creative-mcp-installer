@@ -1,6 +1,6 @@
 # Creative MCP Installer
 
-Install local creative-app MCP integrations for Codex, Claude Code and Claude desktop. Each server is registered in whichever of these apps is found on your computer. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
+Install local creative-app MCP integrations for Codex, Claude Code, Claude desktop and Gemini CLI. On macOS, a small window lets you tick which creative apps and which AI apps to set up. Packages live in your user folder; this installer does not change other MCP source folders in your workspace.
 
 ## Quick start
 
@@ -10,7 +10,7 @@ Install local creative-app MCP integrations for Codex, Claude Code and Claude de
    - **macOS:** double-click **Install on macOS.command**.
    - **Windows:** double-click **Install on Windows.bat**.
    - **Linux:** run `bash "Install on Linux.sh"` in this folder.
-4. Choose an integration, or press Enter for all compatible integrations.
+4. On macOS, tick the creative apps (After Effects, Premiere, ...) and then the AI apps (Codex, Claude Code, Claude desktop, Gemini) in the two windows that open. Cmd-click to tick several. On Windows and Linux, type a choice or press Enter for all; every AI app found on the computer is configured.
 5. Restart Codex / Claude and follow the app-side steps printed by the installer.
 
 On macOS, if double-clicking fails, open Terminal in this folder and run:
@@ -23,7 +23,13 @@ The macOS launcher keeps the result visible until you press Enter and saves a lo
 
 ## Requirements
 
-- **Codex** (`codex` command) and/or **Claude Code** (`claude` command). Claude desktop is configured too when it is installed on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`). Claude Code entries use user scope, so they work in every folder. Claude desktop only gets local servers, so Unreal's URL entry is added to Codex and Claude Code only.
+- At least one AI app:
+  - **Codex** (`codex` command)
+  - **Claude Code** (`claude` command). Entries use user scope, so they work in every folder.
+  - **Claude desktop** on macOS (`~/Library/Application Support/Claude/claude_desktop_config.json`). It only takes local servers, so Unreal's URL entry is skipped there.
+  - **Gemini CLI** (`gemini` command, `~/.gemini/settings.json`)
+
+  Pick them from Terminal with `--apps=codex,claude-code,claude-desktop,gemini`. Without `--apps`, every app found is configured. Several integrations can be picked the same way: `--selection=after-effects,premiere-pro`.
 - **Node.js 20.19+ and npm** for Godot, Premiere, and After Effects. Use a supported Node LTS installer from [nodejs.org](https://nodejs.org/en/download).
 - **Python 3.11+** and **Git** for Blender; Git is also needed for After Effects. On Windows the Python command must be `python`; on macOS/Linux it must be `python3`.
 - The relevant creative applications, installed separately, and an internet connection.
